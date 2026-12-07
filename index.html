@@ -10,25 +10,161 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <meta name="theme-color" content="#0f766e" />
   <style>
-    body { font-family: Arial, sans-serif; margin: 0; background: #f4f6f8; color: #1e293b; }
-    .container { max-width: 520px; margin: 0 auto; padding: 16px; }
-    .card { background: #fff; border-radius: 14px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); }
-    .tag { display: inline-block; background: #e6f4f1; color: #0f766e; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: bold; }
-    .hanzi { font-size: 36px; font-weight: bold; margin: 14px 0 6px; }
-    .pinyin { font-size: 20px; color: #0f766e; margin-bottom: 6px; }
-    .meaning { font-size: 17px; color: #475569; margin-bottom: 18px; }
-    .actions { display: flex; gap: 10px; flex-wrap: wrap; }
-    button { border: none; border-radius: 10px; padding: 12px 16px; font-size: 15px; cursor: pointer; font-weight: bold; }
-    .btn-speak { background: #0f766e; color: #fff; }
-    .btn-mic { background: #2563eb; color: #fff; }
-    .btn-toggle { background: #e2e8f0; color: #1e293b; }
-    .result { margin-top: 14px; padding: 12px; border-radius: 10px; background: #f8fafc; border: 1px solid #e2e8f0; font-size: 14px; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      background: #f4f6f8;
+      color: #1e293b;
+    }
+    .container {
+      max-width: 560px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+    .card {
+      background: #fff;
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+    }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .tag {
+      display: inline-block;
+      background: #e6f4f1;
+      color: #0f766e;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: bold;
+    }
+    .counter {
+      font-size: 13px;
+      color: #64748b;
+      font-weight: bold;
+    }
+    .hanzi {
+      font-size: 36px;
+      font-weight: bold;
+      margin: 16px 0 6px;
+      line-height: 1.25;
+    }
+    .pinyin {
+      font-size: 20px;
+      color: #0f766e;
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+    .meaning {
+      font-size: 17px;
+      color: #475569;
+      margin-bottom: 18px;
+    }
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 11px 15px;
+      font-size: 14px;
+      cursor: pointer;
+      font-weight: bold;
+      transition: opacity 0.15s ease, transform 0.08s ease;
+    }
+    button:active {
+      transform: scale(0.98);
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .btn-speak {
+      background: #0f766e;
+      color: #fff;
+    }
+    .btn-mic {
+      background: #2563eb;
+      color: #fff;
+    }
+    .btn-toggle {
+      background: #e2e8f0;
+      color: #1e293b;
+    }
+    .nav-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .btn-nav {
+      flex: 1;
+      background: #f1f5f9;
+      color: #0f172a;
+      border: 1px solid #cbd5e1;
+      padding: 11px 14px;
+      font-size: 15px;
+    }
+    .btn-nav.primary-next {
+      background: #0f766e;
+      color: #fff;
+      border-color: #0f766e;
+    }
+    .result {
+      margin-top: 14px;
+      padding: 12px;
+      border-radius: 10px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    .stats-card {
+      margin-top: 14px;
+      background: #fff;
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .stat-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 11px 12px;
+    }
+    .stat-label {
+      font-size: 12px;
+      color: #64748b;
+      margin-bottom: 4px;
+    }
+    .stat-value {
+      font-size: 15px;
+      font-weight: bold;
+      color: #0f172a;
+      line-height: 1.3;
+    }
   </style>
 </head>
 <body>
   <div class="container">
     <div class="card">
-      <span class="tag">Cấp độ 1 • Công xưởng & An toàn</span>
+      <div class="top-bar">
+        <span class="tag" id="categoryTag">Cấp độ 1 • Công xưởng & An toàn</span>
+        <span class="counter" id="cardCounter">Câu 1 / 6</span>
+      </div>
+
       <div class="hanzi" id="hanzi">请戴安全帽</div>
       <div class="pinyin" id="pinyin">qǐng dài ān quán mào</div>
       <div class="meaning" id="meaning">Vui lòng đội mũ bảo hộ</div>
@@ -39,7 +175,35 @@
         <button class="btn-toggle" id="btnTogglePinyin">Ẩn/Hiện Pinyin</button>
       </div>
 
-      <div class="result" id="resultBox">Chạm <b>Nghe đọc</b> để nghe mẫu hoặc <b>Luyện nói</b> để thử phát âm.</div>
+      <div class="nav-actions">
+        <button class="btn-nav" id="btnPrev">⬅️ Lui</button>
+        <button class="btn-nav primary-next" id="btnNext">Tới ➡️</button>
+      </div>
+
+      <div class="result" id="resultBox">
+        Chạm <b>Nghe đọc</b> để nghe mẫu, <b>Luyện nói</b> để thử phát âm, hoặc bấm <b>Tới / Lui</b> để chuyển câu.
+      </div>
+    </div>
+
+    <div class="stats-card">
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">Bài học</div>
+          <div class="stat-value" id="statLesson">Bài 1: An toàn lao động</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Cấp độ</div>
+          <div class="stat-value" id="statLevel">Cấp độ 1</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Điểm số</div>
+          <div class="stat-value" id="statScore">0 điểm</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Số ngày liên tục học</div>
+          <div class="stat-value" id="statStreak">1 ngày</div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -50,9 +214,170 @@
       });
     }
 
+    const items = [
+      {
+        lesson: "Bài 1: An toàn lao động",
+        level: "Cấp độ 1",
+        tag: "Cấp độ 1 • Công xưởng & An toàn",
+        hanzi: "请戴安全帽",
+        pinyin: "qǐng dài ān quán mào",
+        meaning: "Vui lòng đội mũ bảo hộ"
+      },
+      {
+        lesson: "Bài 1: An toàn lao động",
+        level: "Cấp độ 1",
+        tag: "Cấp độ 1 • Công xưởng & An toàn",
+        hanzi: "注意安全",
+        pinyin: "zhù yì ān quán",
+        meaning: "Chú ý an toàn"
+      },
+      {
+        lesson: "Bài 2: Thao tác máy & Ca làm việc",
+        level: "Cấp độ 1",
+        tag: "Cấp độ 1 • Vận hành & Ca kíp",
+        hanzi: "开始上班",
+        pinyin: "kāi shǐ shàng bān",
+        meaning: "Bắt đầu vào ca làm việc"
+      },
+      {
+        lesson: "Bài 2: Thao tác máy & Ca làm việc",
+        level: "Cấp độ 2",
+        tag: "Cấp độ 2 • Vận hành & Ca kíp",
+        hanzi: "请检查设备",
+        pinyin: "qǐng jiǎn chá shè bèi",
+        meaning: "Vui lòng kiểm tra thiết bị"
+      },
+      {
+        lesson: "Bài 3: Kiểm tra chất lượng & Vật tư",
+        level: "Cấp độ 2",
+        tag: "Cấp độ 2 • QA/QC & Vật tư",
+        hanzi: "合格产品",
+        pinyin: "hé gé chǎn pǐn",
+        meaning: "Sản phẩm đạt chuẩn"
+      },
+      {
+        lesson: "Bài 3: Kiểm tra chất lượng & Vật tư",
+        level: "Cấp độ 2",
+        tag: "Cấp độ 2 • QA/QC & Vật tư",
+        hanzi: "马上处理",
+        pinyin: "mǎ shàng chǔ lǐ",
+        meaning: "Xử lý ngay lập tức"
+      }
+    ];
+
+    const STORAGE_KEYS = {
+      score: "chinese_pwa_score_v1",
+      streak: "chinese_pwa_streak_v1",
+      lastStudyDate: "chinese_pwa_last_date_v1",
+      index: "chinese_pwa_index_v1"
+    };
+
+    function getTodayStr() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, "0");
+      const d = String(now.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function getYesterdayStr() {
+      const d = new Date();
+      d.setDate(d.getDate() - 1);
+      const year = d.getFullYear();
+      const month = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${year}-${month}-${day}`;
+    }
+
+    function initStreak() {
+      const today = getTodayStr();
+      const yesterday = getYesterdayStr();
+      const lastDate = localStorage.getItem(STORAGE_KEYS.lastStudyDate);
+      let streak = parseInt(localStorage.getItem(STORAGE_KEYS.streak) || "0", 10);
+
+      if (!lastDate) {
+        streak = 1;
+      } else if (lastDate === today) {
+        streak = Math.max(1, streak);
+      } else if (lastDate === yesterday) {
+        streak = Math.max(1, streak) + 1;
+      } else {
+        streak = 1;
+      }
+
+      localStorage.setItem(STORAGE_KEYS.lastStudyDate, today);
+      localStorage.setItem(STORAGE_KEYS.streak, String(streak));
+      return streak;
+    }
+
+    let score = parseInt(localStorage.getItem(STORAGE_KEYS.score) || "0", 10);
+    const streak = initStreak();
+
+    const savedIndex = parseInt(localStorage.getItem(STORAGE_KEYS.index) || "0", 10);
+    let currentIndex = Number.isNaN(savedIndex)
+      ? 0
+      : Math.min(Math.max(0, savedIndex), items.length - 1);
+
+    const categoryTagEl = document.getElementById("categoryTag");
+    const cardCounterEl = document.getElementById("cardCounter");
     const hanziEl = document.getElementById("hanzi");
     const pinyinEl = document.getElementById("pinyin");
+    const meaningEl = document.getElementById("meaning");
     const resultBox = document.getElementById("resultBox");
+    const btnPrev = document.getElementById("btnPrev");
+    const btnNext = document.getElementById("btnNext");
+
+    const statLessonEl = document.getElementById("statLesson");
+    const statLevelEl = document.getElementById("statLevel");
+    const statScoreEl = document.getElementById("statScore");
+    const statStreakEl = document.getElementById("statStreak");
+
+    function updateStats() {
+      const item = items[currentIndex];
+      statLessonEl.textContent = item.lesson;
+      statLevelEl.textContent = item.level;
+      statScoreEl.textContent = `${score} điểm`;
+      statStreakEl.textContent = `${streak} ngày`;
+    }
+
+    function addScore(points) {
+      score += points;
+      localStorage.setItem(STORAGE_KEYS.score, String(score));
+      localStorage.setItem(STORAGE_KEYS.lastStudyDate, getTodayStr());
+      updateStats();
+    }
+
+    function renderItem() {
+      const item = items[currentIndex];
+      categoryTagEl.textContent = item.tag;
+      cardCounterEl.textContent = `Câu ${currentIndex + 1} / ${items.length}`;
+      hanziEl.textContent = item.hanzi;
+      pinyinEl.textContent = item.pinyin;
+      meaningEl.textContent = item.meaning;
+
+      btnPrev.disabled = currentIndex === 0;
+      btnNext.disabled = currentIndex === items.length - 1;
+
+      localStorage.setItem(STORAGE_KEYS.index, String(currentIndex));
+      updateStats();
+    }
+
+    btnPrev.addEventListener("click", () => {
+      if (currentIndex > 0) {
+        currentIndex -= 1;
+        renderItem();
+        resultBox.innerHTML = `⬅️ Đã lùi về từ/cụm từ vừa học: <b>${items[currentIndex].hanzi}</b> (${items[currentIndex].meaning}).`;
+      }
+    });
+
+    btnNext.addEventListener("click", () => {
+      if (currentIndex < items.length - 1) {
+        currentIndex += 1;
+        renderItem();
+        addScore(5);
+        resultBox.innerHTML = `➡️ Chuyển tới từ/cụm từ kế tiếp: <b>${items[currentIndex].hanzi}</b> (+5 điểm học tập).`;
+      }
+    });
 
     document.getElementById("btnSpeak").addEventListener("click", () => {
       if (!("speechSynthesis" in window)) {
@@ -87,8 +412,13 @@
         const spoken = event.results[0][0].transcript.trim();
         const target = hanziEl.textContent.trim();
         const matched = spoken.includes(target) || target.includes(spoken);
+        if (matched) {
+          addScore(10);
+        }
         resultBox.innerHTML = `Bạn nói: <b>${spoken}</b><br>` +
-          (matched ? "✅ Khớp tốt với câu mẫu!" : `📌 Câu chuẩn: <b>${target}</b>`);
+          (matched
+            ? "✅ Khớp tốt với câu mẫu! (+10 điểm)"
+            : `📌 Câu chuẩn: <b>${target}</b>`);
       };
 
       rec.onerror = (err) => {
@@ -97,6 +427,8 @@
 
       rec.start();
     });
+
+    renderItem();
   </script>
 </body>
 </html>
