@@ -1,10 +1,10 @@
-const CACHE_NAME = "chinese-pwa-v2";
+const CACHE_NAME = "chinese-pwa-v3";
 const ASSETS = [
-  "./",
-  "./index.html",
-  "./manifest.json",
-  "./icons/icon-192.png",
-  "./icons/icon-512.png"
+  "/chinese-learning-pwa/",
+  "/chinese-learning-pwa/index.html",
+  "/chinese-learning-pwa/manifest.json",
+  "/chinese-learning-pwa/icons/icon-192.png",
+  "/chinese-learning-pwa/icons/icon-512.png"
 ];
 
 self.addEventListener("install", (event) => {
