@@ -6,6 +6,7 @@
   <title>Học Tiếng Trung Đi Làm</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="/icons/icon-192.png" type="image/png" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
   <meta name="theme-color" content="#0f766e" />
   <style>
     body { font-family: Arial, sans-serif; margin: 0; background: #f4f6f8; color: #1e293b; }
@@ -43,7 +44,9 @@
 
   <script>
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("sw.js").catch(() => {});
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/sw.js").catch(() => {});
+      });
     }
 
     const hanziEl = document.getElementById("hanzi");
