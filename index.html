@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Học Tiếng Trung Đi Làm</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0f766e" />
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; background: #f4f6f8; color: #1e293b; }
+    .container { max-width: 520px; margin: 0 auto; padding: 16px; }
+    .card { background: #fff; border-radius: 14px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); }
+    .tag { display: inline-block; background: #e6f4f1; color: #0f766e; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: bold; }
+    .hanzi { font-size: 36px; font-weight: bold; margin: 14px 0 6px; }
+    .pinyin { font-size: 20px; color: #0f766e; margin-bottom: 6px; }
+    .meaning { font-size: 17px; color: #475569; margin-bottom: 18px; }
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    button { border: none; border-radius: 10px; padding: 12px 16px; font-size: 15px; cursor: pointer; font-weight: bold; }
+    .btn-speak { background: #0f766e; color: #fff; }
+    .btn-mic { background: #2563eb; color: #fff; }
+    .btn-toggle { background: #e2e8f0; color: #1e293b; }
+    .result { margin-top: 14px; padding: 12px; border-radius: 10px; background: #f8fafc; border: 1px solid #e2e8f0; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <span class="tag">Cấp độ 1 • Công xưởng & An toàn</span>
+      <div class="hanzi" id="hanzi">请戴安全帽</div>
+      <div class="pinyin" id="pinyin">qǐng dài ān quán mào</div>
+      <div class="meaning" id="meaning">Vui lòng đội mũ bảo hộ</div>
+
+      <div class="actions">
+        <button class="btn-speak" id="btnSpeak">🔊 Nghe đọc</button>
+        <button class="btn-mic" id="btnMic">🎤 Luyện nói</button>
+        <button class="btn-toggle" id="btnTogglePinyin">Ẩn/Hiện Pinyin</button>
+      </div>
+
+      <div class="result" id="resultBox">Chạm <b>Nghe đọc</b> để nghe mẫu hoặc <b>Luyện nói</b> để thử phát âm.</div>
+    </div>
+  </div>
+
+  <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+    }
+
+    const hanziEl = document.getElementById("hanzi");
+    const pinyinEl = document.getElementById("pinyin");
+    const resultBox = document.getElementById("resultBox");
+
+    document.getElementById("btnSpeak").addEventListener("click", () => {
+      if (!("speechSynthesis" in window)) {
+        resultBox.textContent = "Trình duyệt này không hỗ trợ phát âm tự động.";
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(hanziEl.textContent);
+      utter.lang = "zh-CN";
+      utter.rate = 0.9;
+      window.speechSynthesis.speak(utter);
+      resultBox.textContent = "Đang phát âm tiếng Trung: " + hanziEl.textContent;
+    });
+
+    document.getElementById("btnTogglePinyin").addEventListener("click", () => {
+      pinyinEl.style.display = pinyinEl.style.display === "none" ? "block" : "none";
+    });
+
+    document.getElementById("btnMic").addEventListener("click", () => {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        resultBox.textContent = "Trình duyệt hiện tại chưa hỗ trợ SpeechRecognition. Hãy thử trên Chrome hỗ trợ nhận diện giọng nói.";
+        return;
+      }
+      const rec = new SpeechRecognition();
+      rec.lang = "zh-CN";
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      resultBox.textContent = "🎤 Đang nghe bạn nói tiếng Trung...";
+
+      rec.onresult = (event) => {
+        const spoken = event.results[0][0].transcript.trim();
+        const target = hanziEl.textContent.trim();
+        const matched = spoken.includes(target) || target.includes(spoken);
+        resultBox.innerHTML = `Bạn nói: <b>${spoken}</b><br>` +
+          (matched ? "✅ Khớp tốt với câu mẫu!" : `📌 Câu chuẩn: <b>${target}</b>`);
+      };
+
+      rec.onerror = (err) => {
+        resultBox.textContent = "Không nhận diện được giọng nói (" + err.error + "). Hãy kiểm tra quyền Micro trên trình duyệt.";
+      };
+
+      rec.start();
+    });
+  </script>
+</body>
+</html>

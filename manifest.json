@@ -1,0 +1,10 @@
+{
+  "name": "Học Tiếng Trung Công Xưởng & Giao Tiếp",
+  "short_name": "Tiếng Trung PWA",
+  "start_url": "/index.html",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0f766e",
+  "orientation": "portrait",
+  "icons": []
+}
