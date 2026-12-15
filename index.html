@@ -67,6 +67,14 @@ h2{margin:0 0 12px;font-size:20px}
 main{padding:12px}
 #sideL{width:56px;border-left:0;border-right:1px solid var(--line)}
 #panelL{left:56px;right:auto;border-left:0;border-right:1px solid var(--line);box-shadow:6px 0 16px rgba(0,0,0,.15)}
+@media(max-width:480px){
+#side,#sideL{width:48px;padding:6px 3px}
+#side button,#sideL button{font-size:10px}
+#panel{right:48px}#panelL{left:48px}
+main{padding:8px}
+.it{flex-wrap:wrap}.it .grow{flex-basis:100%}
+.hz{font-size:26px}
+}
 </style>
 </head>
 <body>
@@ -75,7 +83,8 @@ main{padding:12px}
 <nav id="nav"></nav>
 
 <script>
-// ===== DỮ LIỆU MẪU (sau này thay bằng Google Sheets) =====
+const SHEET_URL=""; // Dán link Apps Script (kết thúc bằng /exec) vào giữa hai dấu nháy
+// ===== DỮ LIỆU MẪU (dùng khi chưa nối Google Sheets) =====
 const VOCAB=[
 ["你好","nǐ hǎo","xin chào"],["谢谢","xièxie","cảm ơn"],["再见","zàijiàn","tạm biệt"],["对不起","duìbuqǐ","xin lỗi"],["没关系","méi guānxi","không sao"],
 ["我","wǒ","tôi"],["你","nǐ","bạn"],["他","tā","anh ấy"],["是","shì","là"],["不","bù","không"],
@@ -105,10 +114,29 @@ const today=()=>new Date().toLocaleDateString("sv-SE");
 const lv=()=>Math.floor(S.xp/100)+1;
 
 // ===== LOA + MICRO =====
+let VOICES=[],AU=null;
+function loadVoices(){try{VOICES=speechSynthesis.getVoices()||[]}catch(e){}}
+if(window.speechSynthesis){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}
+function zhVoice(){return VOICES.find(v=>/^zh[-_]CN/i.test(v.lang))||VOICES.find(v=>/^zh/i.test(v.lang))}
+const VER="v4";
+const AUDIO_HELP="Không phát được âm thanh.\n1) Tăng âm lượng media (không phải chuông) và tắt chế độ im lặng.\n2) Cài giọng tiếng Trung: Cài đặt > Quản lý chung > Chuyển văn bản thành giọng nói > Google > Cài đặt dữ liệu giọng nói > Tiếng Trung.\n3) Kiểm tra kết nối mạng.";
+function speakNet(t){
+  try{
+    if(AU)AU.pause();
+    AU=new Audio("https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=zh-CN&q="+encodeURIComponent(t));
+    AU.playbackRate=Math.min(S.set.rate,1);
+    AU.onerror=()=>alert(AUDIO_HELP);
+    AU.play().catch(()=>alert(AUDIO_HELP));
+  }catch(e){alert(AUDIO_HELP)}
+}
 function speak(t){
-  if(!window.speechSynthesis)return alert("Máy không hỗ trợ phát âm.");
-  const u=new SpeechSynthesisUtterance(t);u.lang="zh-CN";u.rate=S.set.rate;
-  speechSynthesis.cancel();speechSynthesis.speak(u);
+  const v=window.speechSynthesis&&zhVoice();
+  if(!v)return speakNet(t);
+  const u=new SpeechSynthesisUtterance(t);
+  u.voice=v;u.lang=v.lang;u.rate=S.set.rate;u.volume=1;
+  u.onerror=()=>speakNet(t);
+  if(speechSynthesis.speaking||speechSynthesis.pending)speechSynthesis.cancel();
+  speechSynthesis.resume();speechSynthesis.speak(u);
 }
 function lcs(a,b){const m=[...Array(a.length+1)].map(()=>Array(b.length+1).fill(0));
   for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)
@@ -139,7 +167,7 @@ const $=s=>document.querySelector(s);
 function go(t){tab=t;view=null;render()}
 function head(){$("#hLv").textContent="Cấp "+lv();$("#hXp").textContent=S.xp+" XP";$("#hSt").textContent="🔥"+S.streak}
 function item(w){
-  return `<div class="card"><div class="row"><div class="grow"><div class="hz">${w[0]}</div><div class="py">${w[1]}</div><div class="vi">${w[2]}</div></div>
+  return `<div class="card"><div class="row it"><div class="grow"><div class="hz">${w[0]}</div><div class="py">${w[1]}</div><div class="vi">${w[2]}</div></div>
   <button class="ib" onclick="speak('${w[0]}')" aria-label="Nghe">🔊</button>
   <button class="ib" onclick="micTap(this,'${w[0]}')" aria-label="Ghi âm">🎙️</button></div><div class="res vi" style="margin-top:8px"></div></div>`}
 
@@ -199,14 +227,14 @@ function lessonView(i){
 let Q=null;
 function startQuiz(i){
   const l=LESSONS[i];
-  Q={i,n:0,ok:0,qs:[...l.words].sort(()=>Math.random()-.5)};
+  Q={i,l,n:0,ok:0,qs:[...l.words].sort(()=>Math.random()-.5)};
   tab="learn";quizRender();
 }
 function quizRender(){
   const a=$("#app");
   if(Q.n>=Q.qs.length){
     const score=Math.round(Q.ok/Q.qs.length*100),xp=Q.ok*5+5;
-    S.xp+=xp;S.hist.unshift({id:LESSONS[Q.i].id,title:LESSONS[Q.i].title,score,date:today()});S.hist=S.hist.slice(0,100);save();head();
+    S.xp+=xp;S.hist.unshift({id:Q.l.id,title:Q.l.title,score,date:today()});S.hist=S.hist.slice(0,100);save();head();
     a.innerHTML=`<h2>Hoàn thành!</h2><div class="card"><div class="big ${score>=70?"good":"low"}">${score}%</div><p style="text-align:center">Đúng ${Q.ok}/${Q.qs.length} · +${xp} XP</p></div>
     <button class="btn" onclick="startQuiz(${Q.i})">Làm lại</button><button class="btn alt" onclick="view=null;Q=null;render()">Về danh sách bài</button>`;
     return;
@@ -263,10 +291,15 @@ function meView(){
   return `<h2>Cá nhân</h2>${acc}<h2 style="font-size:16px">Cài đặt</h2>
   <div class="card"><b>Tốc độ đọc</b> <span class="vi" id="rv">${S.set.rate.toFixed(1)}x</span>
     <input type="range" min="0.5" max="1.2" step="0.1" value="${S.set.rate}" style="width:100%" oninput="setRate(this.value)">
+    <div class="vi" style="margin-top:6px">Giọng tiếng Trung trên máy: ${zhVoice()?zhVoice().name:"chưa có (dùng giọng Google qua mạng)"}</div>
     <button class="btn alt" onclick="speak('你好，欢迎学习中文')">🔊 Nghe thử</button></div>
   <div class="card"><b>Giao diện</b><div class="seg">${th}</div></div>
   <div class="card"><b>Dữ liệu học</b><div class="vi">Xóa toàn bộ XP, điểm và lịch sử trên máy này.</div>
-    <button class="btn danger" onclick="resetAll()">Xóa tiến độ học</button></div>`;
+    <button class="btn danger" onclick="resetAll()">Xóa tiến độ học</button></div>
+  <div class="card"><b>Nguồn bài học</b><div class="vi" style="margin:4px 0 8px">${srcInfo()}</div>
+    <input id="srcUrl" class="in" placeholder="Dán link Apps Script (.../exec)" value="${srcUrl()}">
+    <button class="btn" onclick="saveSrc()">Lưu và cập nhật bài học</button></div>
+  <p class="vi" style="text-align:center">Phiên bản ${VER}</p>`;
 }
 function login(){
   const n=$("#lgName").value.trim(),m=$("#lgMail").value.trim();
@@ -319,6 +352,53 @@ function startLesson(id){
   openLv=null;openPro=null;tab="learn";Q=null;
   view=LESSONS.findIndex(l=>l.id===id);render();
 }
+// ===== NGUỒN BÀI HỌC TỪ GOOGLE SHEETS =====
+const DATA_KEY="hoc_tq_data",URL_KEY="hoc_tq_url";
+let SRC_T=0,SRC_ERR="";
+function srcUrl(){try{return localStorage.getItem(URL_KEY)||SHEET_URL}catch(e){return SHEET_URL}}
+function srcInfo(){
+  if(!srcUrl())return `Đang dùng bài học có sẵn trong app (${LESSONS.length} bài).`;
+  let t=SRC_T?`Google Sheets · ${LESSONS.length} bài, ${ALL.length} từ · cập nhật ${new Date(SRC_T).toLocaleString("vi-VN")}`:"Chưa tải được từ Google Sheets.";
+  return t+(SRC_ERR?`<br><span class="low">Lỗi: ${SRC_ERR}</span>`:"");
+}
+function applyRows(rows){
+  LESSONS.length=0;ALL.length=0;Object.keys(PRO).forEach(k=>delete PRO[k]);
+  const map=new Map();
+  rows.forEach(r=>{
+    const g=String(r.g||"").trim(),l=String(r.l||"").trim(),h=String(r.h||"").trim();
+    if(!g||!h)return;
+    const key=g+"|"+l;let L=map.get(key);
+    if(!L){
+      const m=/^HSK\s*([1-6])$/i.exec(g);
+      L={id:key,words:[]};
+      if(m){L.lv=+m[1];L.title="HSK"+m[1]+" · "+(l||"Bài")}
+      else{L.lv=0;L.pro=g;L.title=g+" · "+(l||"Bài");
+        if(!PRO[g])PRO[g]={i:String(r.i||"").trim()||"📘",n:g};else if(r.i&&PRO[g].i==="📘")PRO[g].i=String(r.i).trim()}
+      map.set(key,L);LESSONS.push(L);
+    }
+    const w=[h,String(r.p||"").trim(),String(r.m||"").trim()];
+    L.words.push(w);ALL.push(w);
+  });
+  view=null;openLv=null;openPro=null;
+}
+async function loadSource(){
+  const url=srcUrl();if(!url)return;
+  try{
+    const res=await fetch(url+(url.includes("?")?"&":"?")+"t="+Date.now());
+    const rows=await res.json();
+    if(!Array.isArray(rows)||!rows.length)throw new Error("Sheet trống hoặc sai định dạng");
+    applyRows(rows);SRC_T=Date.now();SRC_ERR="";
+    try{localStorage.setItem(DATA_KEY,JSON.stringify({t:SRC_T,rows}))}catch(e){}
+  }catch(e){SRC_ERR=e.message||"Không kết nối được"}
+  render();
+}
+function saveSrc(){
+  const u=$("#srcUrl").value.trim();
+  try{if(u)localStorage.setItem(URL_KEY,u);else{localStorage.removeItem(URL_KEY);localStorage.removeItem(DATA_KEY)}}catch(e){}
+  if(u)loadSource();else alert("Đã xóa link. Hãy tải lại app để dùng bài học có sẵn.");
+}
+try{const c=JSON.parse(localStorage.getItem(DATA_KEY)||"null");if(c&&c.rows&&srcUrl()){applyRows(c.rows);SRC_T=c.t}}catch(e){}
+loadSource();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 render();
 </script>
