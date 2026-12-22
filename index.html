@@ -84,6 +84,7 @@ main{padding:8px}
 
 <script>
 const SHEET_URL=""; // Dán link Apps Script (kết thúc bằng /exec) vào giữa hai dấu nháy
+
 // ===== DỮ LIỆU MẪU (dùng khi chưa nối Google Sheets) =====
 const VOCAB=[
 ["你好","nǐ hǎo","xin chào"],["谢谢","xièxie","cảm ơn"],["再见","zàijiàn","tạm biệt"],["对不起","duìbuqǐ","xin lỗi"],["没关系","méi guānxi","không sao"],
@@ -112,13 +113,15 @@ applyTheme();
 const save=()=>{try{localStorage.setItem("hoc_tq",JSON.stringify(S))}catch(e){}};
 const today=()=>new Date().toLocaleDateString("sv-SE");
 const lv=()=>Math.floor(S.xp/100)+1;
+const escJs=s=>String(s||"").replace(/\\/g,"\\\\").replace(/'/g,"\\'").replace(/"/g,"&quot;");
+const escHtml=s=>String(s||"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
 
 // ===== LOA + MICRO =====
 let VOICES=[],AU=null;
 function loadVoices(){try{VOICES=speechSynthesis.getVoices()||[]}catch(e){}}
 if(window.speechSynthesis){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}
 function zhVoice(){return VOICES.find(v=>/^zh[-_]CN/i.test(v.lang))||VOICES.find(v=>/^zh/i.test(v.lang))}
-const VER="v4";
+const VER="v5";
 const AUDIO_HELP="Không phát được âm thanh.\n1) Tăng âm lượng media (không phải chuông) và tắt chế độ im lặng.\n2) Cài giọng tiếng Trung: Cài đặt > Quản lý chung > Chuyển văn bản thành giọng nói > Google > Cài đặt dữ liệu giọng nói > Tiếng Trung.\n3) Kiểm tra kết nối mạng.";
 function speakNet(t){
   try{
@@ -150,7 +153,7 @@ function rec(target,btn,out){
   r.onresult=e=>{
     const clean=s=>s.replace(/[^\u4e00-\u9fff]/g,"");
     const t=clean(target);let best=0,heard="";
-    for(let k=0;k<e.results[0].length;k++){const h=clean(e.results[0][k].transcript);const sc=Math.round(lcs(t,h)/t.length*100);if(sc>=best){best=sc;heard=h}}
+    for(let k=0;k<e.results[0].length;k++){const h=clean(e.results[0][k].transcript);const sc=t.length?Math.round(lcs(t,h)/t.length*100):0;if(sc>=best){best=sc;heard=h}}
     out.innerHTML=`Nghe được: <b>${heard||"(không rõ)"}</b> · <span class="score ${best>=70?"good":"low"}">${best} điểm</span>`;
     out.dataset.score=best;
   };
@@ -167,9 +170,10 @@ const $=s=>document.querySelector(s);
 function go(t){tab=t;view=null;render()}
 function head(){$("#hLv").textContent="Cấp "+lv();$("#hXp").textContent=S.xp+" XP";$("#hSt").textContent="🔥"+S.streak}
 function item(w){
-  return `<div class="card"><div class="row it"><div class="grow"><div class="hz">${w[0]}</div><div class="py">${w[1]}</div><div class="vi">${w[2]}</div></div>
-  <button class="ib" onclick="speak('${w[0]}')" aria-label="Nghe">🔊</button>
-  <button class="ib" onclick="micTap(this,'${w[0]}')" aria-label="Ghi âm">🎙️</button></div><div class="res vi" style="margin-top:8px"></div></div>`}
+  const hz=escJs(w[0]);
+  return `<div class="card"><div class="row it"><div class="grow"><div class="hz">${escHtml(w[0])}</div><div class="py">${escHtml(w[1])}</div><div class="vi">${escHtml(w[2])}</div></div>
+  <button class="ib" onclick="speak('${hz}')" aria-label="Nghe">🔊</button>
+  <button class="ib" onclick="micTap(this,'${hz}')" aria-label="Ghi âm">🎙️</button></div><div class="res vi" style="margin-top:8px"></div></div>`}
 
 // ===== CHUYÊN ĐỀ NGƯỜI ĐI LÀM =====
 const PRO={
@@ -205,7 +209,7 @@ function render(){
   head();side();
   $("#nav").innerHTML=TABS.map(t=>`<button class="${t[0]===tab?"on":""}" onclick="go('${t[0]}')"><span class="i">${t[1]}</span>${t[2]}</button>`).join("");
   const a=$("#app");
-  if(tab==="learn")a.innerHTML=view?lessonView(view):learnHome();
+  if(tab==="learn")a.innerHTML=view!==null?lessonView(view):learnHome();
   if(tab==="work")a.innerHTML="<h2>Tiếng Trung cho người đi làm</h2>"+WORK.map(item).join("");
   if(tab==="speak")a.innerHTML=speakView();
   if(tab==="check")a.innerHTML=checkView();
@@ -214,14 +218,21 @@ function render(){
   a.scrollTop=0;
 }
 function learnHome(){
-  return "<h2>Tất cả bài học</h2>"+LESSONS.map((l,i)=>{if(!l.lv)return"";
+  const status=SRC_LOADING?`<div class="card vi">⏳ Đang tải từ vựng từ Google Sheets...</div>`:"";
+  const hskLessons=LESSONS.filter(l=>l.lv>0);
+  const shown=hskLessons.slice(0,80);
+  const extra=hskLessons.length>80?`<div class="vi" style="text-align:center;padding:8px">Đang hiện 80/${hskLessons.length} bài đầu. Chọn cột HSK bên phải để mở tất cả bài học.</div>`:"";
+  return "<h2>Tất cả bài học</h2>"+status+shown.map(l=>{
+    const i=LESSONS.indexOf(l);
     const h=S.hist.filter(x=>x.id===l.id),best=h.length?Math.max(...h.map(x=>x.score)):null;
-    return `<div class="card" onclick="view=${i};render()" style="cursor:pointer"><div class="row"><div class="grow"><b>${l.title}</b><div class="vi">${l.words.map(w=>w[0]).join(" · ")}</div></div>
-    <span class="tag">${best===null?"Chưa học":"Cao nhất "+best+"%"}</span></div></div>`}).join("");
+    const preview=l.words.slice(0,6).map(w=>w[0]).join(" · ")+(l.words.length>6?" ...":"");
+    return `<div class="card" onclick="view=${i};render()" style="cursor:pointer"><div class="row"><div class="grow"><b>${escHtml(l.title)}</b> (${l.words.length} từ)<div class="vi">${escHtml(preview)}</div></div>
+    <span class="tag">${best===null?"Chưa học":"Cao nhất "+best+"%"}</span></div></div>`}).join("")+extra;
 }
 function lessonView(i){
   const l=LESSONS[i];
-  return `<button class="back" onclick="view=null;render()">‹ Danh sách bài</button><h2>${l.title}</h2>${l.words.map(item).join("")}
+  if(!l){view=null;return learnHome();}
+  return `<button class="back" onclick="view=null;render()">‹ Danh sách bài</button><h2>${escHtml(l.title)} (${l.words.length} từ)</h2>${l.words.map(item).join("")}
   <button class="btn" onclick="startQuiz(${i})">Làm bài trắc nghiệm</button>`;
 }
 let Q=null;
@@ -242,8 +253,8 @@ function quizRender(){
   const w=Q.qs[Q.n];
   const others=ALL.filter(v=>v[2]!==w[2]&&(v[0].length>5)===(w[0].length>5)).sort(()=>Math.random()-.5).slice(0,3);
   const opts=[w,...others].sort(()=>Math.random()-.5);
-  a.innerHTML=`<div class="vi">Câu ${Q.n+1}/${Q.qs.length}</div><div class="card"><div class="row"><div class="hz grow">${w[0]}</div><button class="ib" onclick="speak('${w[0]}')">🔊</button></div><div class="py">${w[1]}</div></div>
-  <p class="vi">Chọn nghĩa đúng:</p>`+opts.map(o=>`<button class="opt" onclick="answer(this,${o===w})">${o[2]}</button>`).join("");
+  a.innerHTML=`<div class="vi">Câu ${Q.n+1}/${Q.qs.length}</div><div class="card"><div class="row"><div class="hz grow">${escHtml(w[0])}</div><button class="ib" onclick="speak('${escJs(w[0])}')">🔊</button></div><div class="py">${escHtml(w[1])}</div></div>
+  <p class="vi">Chọn nghĩa đúng:</p>`+opts.map(o=>`<button class="opt" onclick="answer(this,${o===w})">${escHtml(o[2])}</button>`).join("");
   speak(w[0]);
 }
 function answer(b,ok){
@@ -275,13 +286,14 @@ function histView(){
   return `<h2>Lịch sử & cấp độ</h2><div class="card"><b>Cấp ${lv()}</b> · ${S.xp} XP<div class="bar"><i style="width:${pct}%"></i></div><div class="vi">Còn ${100-pct} XP lên cấp ${lv()+1}</div>
   <div class="vi" style="margin-top:6px">Đã học ${learned}/${LESSONS.length} bài · ${S.days.length} ngày điểm danh</div></div>
   <h2 style="font-size:16px">Điểm các bài đã làm</h2>`+
-  (S.hist.length?S.hist.map(h=>`<div class="card row"><div class="grow"><b>${h.title}</b><div class="vi">${h.date}</div></div><span class="score ${h.score>=70?"good":"low"}">${h.score}%</span></div>`).join(""):`<p class="vi">Chưa có bài nào. Vào tab Học để bắt đầu.</p>`);
+  (S.hist.length?S.hist.map(h=>`<div class="card row"><div class="grow"><b>${escHtml(h.title)}</b><div class="vi">${h.date}</div></div><span class="score ${h.score>=70?"good":"low"}">${h.score}%</span></div>`).join(""):`<p class="vi">Chưa có bài nào. Vào tab Học để bắt đầu.</p>`);
 }
+
 // ===== TÀI KHOẢN & CÀI ĐẶT =====
 function meView(){
   const u=S.user;
-  const acc=u?`<div class="card"><div class="row"><div class="av">${u.name.trim().charAt(0).toUpperCase()}</div>
-    <div class="grow"><b>${u.name}</b><div class="vi">${u.email}</div><div class="vi">Cấp ${lv()} · ${S.xp} XP · 🔥${S.streak}</div></div></div>
+  const acc=u?`<div class="card"><div class="row"><div class="av">${escHtml(u.name.trim().charAt(0).toUpperCase())}</div>
+    <div class="grow"><b>${escHtml(u.name)}</b><div class="vi">${escHtml(u.email)}</div><div class="vi">Cấp ${lv()} · ${S.xp} XP · 🔥${S.streak}</div></div></div>
     <button class="btn alt" onclick="logout()">Đăng xuất</button></div>`
   :`<div class="card"><b>Đăng nhập</b><div class="vi" style="margin:4px 0 10px">Lưu tên và email trên máy này. Đồng bộ nhiều thiết bị sẽ có khi nối Google Sheets.</div>
     <input id="lgName" class="in" placeholder="Tên của bạn" autocomplete="name">
@@ -291,13 +303,13 @@ function meView(){
   return `<h2>Cá nhân</h2>${acc}<h2 style="font-size:16px">Cài đặt</h2>
   <div class="card"><b>Tốc độ đọc</b> <span class="vi" id="rv">${S.set.rate.toFixed(1)}x</span>
     <input type="range" min="0.5" max="1.2" step="0.1" value="${S.set.rate}" style="width:100%" oninput="setRate(this.value)">
-    <div class="vi" style="margin-top:6px">Giọng tiếng Trung trên máy: ${zhVoice()?zhVoice().name:"chưa có (dùng giọng Google qua mạng)"}</div>
+    <div class="vi" style="margin-top:6px">Giọng tiếng Trung trên máy: ${zhVoice()?escHtml(zhVoice().name):"chưa có (dùng giọng Google qua mạng)"}</div>
     <button class="btn alt" onclick="speak('你好，欢迎学习中文')">🔊 Nghe thử</button></div>
   <div class="card"><b>Giao diện</b><div class="seg">${th}</div></div>
   <div class="card"><b>Dữ liệu học</b><div class="vi">Xóa toàn bộ XP, điểm và lịch sử trên máy này.</div>
     <button class="btn danger" onclick="resetAll()">Xóa tiến độ học</button></div>
   <div class="card"><b>Nguồn bài học</b><div class="vi" style="margin:4px 0 8px">${srcInfo()}</div>
-    <input id="srcUrl" class="in" placeholder="Dán link Apps Script (.../exec)" value="${srcUrl()}">
+    <input id="srcUrl" class="in" placeholder="Dán link Apps Script (.../exec)" value="${escHtml(srcUrl())}">
     <button class="btn" onclick="saveSrc()">Lưu và cập nhật bài học</button></div>
   <p class="vi" style="text-align:center">Phiên bản ${VER}</p>`;
 }
@@ -315,22 +327,21 @@ function resetAll(){
   Object.assign(S,{xp:0,streak:0,last:"",days:[],hist:[]});save();render();
 }
 
-// ===== CỘT CẤP ĐỘ HSK (bên phải) =====
-let openLv=null;
+// ===== CỘT CẤP ĐỘ HSK (bên phải) & CHUYÊN ĐỀ (bên trái) =====
+let openLv=null,openPro=null;
 const doneOf=id=>S.hist.filter(h=>h.id===id);
 function togLv(n){openLv=openLv===n?null:n;openPro=null;side()}
-let openPro=null;
 function togPro(k){openPro=openPro===k?null:k;openLv=null;side()}
 function sideL(){
   $("#sideL").innerHTML=Object.keys(PRO).map(k=>{
     const ls=LESSONS.filter(l=>l.pro===k),d=ls.filter(l=>doneOf(l.id).length).length;
-    return `<button class="${openPro===k?"on":""}" onclick="togPro('${k}')"><b>${PRO[k].i}</b>${PRO[k].n}<small>${d}/${ls.length}</small></button>`}).join("");
+    return `<button class="${openPro===k?"on":""}" onclick="togPro('${escJs(k)}')"><b>${PRO[k].i}</b>${escHtml(PRO[k].n)}<small>${d}/${ls.length}</small></button>`}).join("");
   const p=$("#panelL");
-  if(!openPro){p.hidden=true;return}
+  if(!openPro||!PRO[openPro]){p.hidden=true;return}
   p.hidden=false;
-  p.innerHTML=`<h3>${PRO[openPro].i} ${PRO[openPro].n}</h3>`+LESSONS.filter(l=>l.pro===openPro).map(l=>{
+  p.innerHTML=`<h3>${PRO[openPro].i} ${escHtml(PRO[openPro].n)}</h3>`+LESSONS.filter(l=>l.pro===openPro).map(l=>{
     const h=doneOf(l.id),best=h.length?Math.max(...h.map(x=>x.score)):0;
-    return `<button class="ls ${h.length?"done":""}" onclick="startLesson('${l.id}')"><span>${l.title.split("· ")[1]}</span>
+    return `<button class="ls ${h.length?"done":""}" onclick="startLesson('${escJs(l.id)}')"><span>${escHtml(l.title.split("· ")[1]||l.title)}</span>
     <span class="st">${h.length?"✓ Đã học<br>"+best+"% · chạm để học lại":"Chưa học"}</span></button>`}).join("");
 }
 function side(){
@@ -342,35 +353,43 @@ function side(){
   if(!openLv){p.hidden=true;return}
   const ls=LESSONS.filter(l=>l.lv===openLv);
   p.hidden=false;
-  p.innerHTML=`<h3>HSK ${openLv}</h3>`+(ls.length?ls.map(l=>{
+  p.innerHTML=`<h3>HSK ${openLv} (${ls.length} bài)</h3>`+(ls.length?ls.map(l=>{
     const h=doneOf(l.id),best=h.length?Math.max(...h.map(x=>x.score)):0;
-    return `<button class="ls ${h.length?"done":""}" onclick="startLesson('${l.id}')"><span>${l.title.split("· ")[1]}</span>
+    return `<button class="ls ${h.length?"done":""}" onclick="startLesson('${escJs(l.id)}')"><span>${escHtml(l.title.split("· ")[1]||l.title)}</span>
     <span class="st">${h.length?"✓ Đã học<br>"+best+"% · chạm để học lại":"Chưa học"}</span></button>`}).join("")
-    :`<p class="vi">Cấp này đang được cập nhật. Thêm từ vào mảng dữ liệu để mở các bài.</p>`);
+    :`<p class="vi">Cấp này đang được cập nhật. Thêm từ vào Google Sheets để mở các bài.</p>`);
 }
 function startLesson(id){
   openLv=null;openPro=null;tab="learn";Q=null;
-  view=LESSONS.findIndex(l=>l.id===id);render();
+  const idx=LESSONS.findIndex(l=>l.id===id);
+  view=idx>=0?idx:null;render();
 }
-// ===== NGUỒN BÀI HỌC TỪ GOOGLE SHEETS =====
+
+// ===== NGUỒN BÀI HỌC TỪ GOOGLE SHEETS (HỖ TRỢ 10.940+ TỪ) =====
 const DATA_KEY="hoc_tq_data",URL_KEY="hoc_tq_url";
-let SRC_T=0,SRC_ERR="";
+let SRC_T=0,SRC_ERR="",SRC_LOADING=false;
 function srcUrl(){try{return localStorage.getItem(URL_KEY)||SHEET_URL}catch(e){return SHEET_URL}}
 function srcInfo(){
   if(!srcUrl())return `Đang dùng bài học có sẵn trong app (${LESSONS.length} bài).`;
+  if(SRC_LOADING)return `⏳ Đang tải dữ liệu từ Google Sheets...`;
   let t=SRC_T?`Google Sheets · ${LESSONS.length} bài, ${ALL.length} từ · cập nhật ${new Date(SRC_T).toLocaleString("vi-VN")}`:"Chưa tải được từ Google Sheets.";
-  return t+(SRC_ERR?`<br><span class="low">Lỗi: ${SRC_ERR}</span>`:"");
+  return t+(SRC_ERR?`<br><span class="low">Lỗi: ${escHtml(SRC_ERR)}</span>`:"");
+}
+function lessonNum(s){
+  const m=/(\d+)/.exec(String(s||""));
+  return m?parseInt(m[1],10):999999;
 }
 function applyRows(rows){
   LESSONS.length=0;ALL.length=0;Object.keys(PRO).forEach(k=>delete PRO[k]);
   const map=new Map();
-  rows.forEach(r=>{
+  for(let i=0;i<rows.length;i++){
+    const r=rows[i];
     const g=String(r.g||"").trim(),l=String(r.l||"").trim(),h=String(r.h||"").trim();
-    if(!g||!h)return;
+    if(!g||!h)continue;
     const key=g+"|"+l;let L=map.get(key);
     if(!L){
       const m=/^HSK\s*([1-6])$/i.exec(g);
-      L={id:key,words:[]};
+      L={id:key,lessonName:l||"Bài",words:[]};
       if(m){L.lv=+m[1];L.title="HSK"+m[1]+" · "+(l||"Bài")}
       else{L.lv=0;L.pro=g;L.title=g+" · "+(l||"Bài");
         if(!PRO[g])PRO[g]={i:String(r.i||"").trim()||"📘",n:g};else if(r.i&&PRO[g].i==="📘")PRO[g].i=String(r.i).trim()}
@@ -378,18 +397,27 @@ function applyRows(rows){
     }
     const w=[h,String(r.p||"").trim(),String(r.m||"").trim()];
     L.words.push(w);ALL.push(w);
+  }
+  LESSONS.sort((a,b)=>{
+    if(a.lv!==b.lv)return (a.lv||99)-(b.lv||99);
+    const na=lessonNum(a.lessonName),nb=lessonNum(b.lessonName);
+    if(na!==nb)return na-nb;
+    return a.title.localeCompare(b.title,"vi");
   });
   view=null;openLv=null;openPro=null;
 }
 async function loadSource(){
   const url=srcUrl();if(!url)return;
+  SRC_LOADING=true;render();
   try{
-    const res=await fetch(url+(url.includes("?")?"&":"?")+"t="+Date.now());
+    const res=await fetch(url+(url.includes("?")?"&":"?")+"t="+Date.now(),{cache:"no-store"});
+    if(!res.ok)throw new Error("HTTP "+res.status);
     const rows=await res.json();
     if(!Array.isArray(rows)||!rows.length)throw new Error("Sheet trống hoặc sai định dạng");
     applyRows(rows);SRC_T=Date.now();SRC_ERR="";
     try{localStorage.setItem(DATA_KEY,JSON.stringify({t:SRC_T,rows}))}catch(e){}
   }catch(e){SRC_ERR=e.message||"Không kết nối được"}
+  SRC_LOADING=false;
   render();
 }
 function saveSrc(){
