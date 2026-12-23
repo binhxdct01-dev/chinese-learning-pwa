@@ -56,7 +56,7 @@ h2{margin:0 0 8px;font-size:16px}
 #side button small,#sideL button small{display:block;color:var(--mute);font-size:9px}
 #side button.on,#sideL button.on{background:var(--jade);border-color:var(--jade);color:#fff}
 #side button.on small,#sideL button.on small{color:#e3f5ef}
-#panel,#panelL{position:absolute;top:0;bottom:0;width:min(230px,68vw);background:var(--card);padding:10px;overflow-y:auto;z-index:5}
+#panel,#panelL{position:absolute;top:0;bottom:0;width:min(210px,60vw);background:var(--card);padding:10px;overflow-y:auto;z-index:5}
 #panelL{left:46px;border-right:1px solid var(--line);box-shadow:4px 0 12px rgba(0,0,0,.15)}
 #panel{right:46px;border-left:1px solid var(--line);box-shadow:-4px 0 12px rgba(0,0,0,.15)}
 #panel h3,#panelL h3{margin:0 0 8px;font-size:14px}
@@ -78,11 +78,11 @@ h2{margin:0 0 8px;font-size:16px}
 <nav id="nav"></nav>
 
 <script>
-// ===== CẤU HÌNH API GOOGLE SHEETS (VOCAB_GITHUB) =====
+// ===== CẤU HÌNH API GOOGLE SHEETS =====
 const API_URL = 'https://script.google.com/macros/s/AKfycby-vvQFRP7TYrANWxAQ7fK5m6KsMoHap8uXk2XTWnFFq371KOPPxLSzFC9LtzNPSpHq/exec';
 const SHEET_CACHE_KEY = 'hoc_tq_sheets_v2_cache';
 
-// ===== DỮ LIỆU MẪU =====
+// ===== DỮ LIỆU MẪU DỰ PHÒNG =====
 const VOCAB=[
 ["你好","nǐ hǎo","xin chào"],["谢谢","xièxie","cảm ơn"],["再见","zàijiàn","tạm biệt"],["对不起","duìbuqǐ","xin lỗi"],["没关系","méi guānxi","không sao"],
 ["我","wǒ","tôi"],["你","nǐ","bạn"],["他","tā","anh ấy"],["是","shì","là"],["不","bù","không"],
@@ -124,25 +124,66 @@ s:[["本周的订单已经完成","běnzhōu de dìngdān yǐjīng wánchéng","
 let SHEET_ITEMS=[];
 let SHEET_META={count:0,sheetName:"VOCAB_GITHUB",updatedAt:"",status:"Chưa đồng bộ"};
 let ALL=[];
-const LESSONS=[
-  ...[0,5,10,15].map((s,i)=>({lv:1,id:"HSK1-"+(i+1),title:"HSK1 · Bài "+(i+1),words:VOCAB.slice(s,s+5)})),
-  ...[0,5].map((s,i)=>({lv:2,id:"HSK2-"+(i+1),title:"HSK2 · Bài "+(i+1),words:HSK2.slice(s,s+5)}))
-];
-Object.keys(PRO).forEach(k=>{
-  LESSONS.push(
-    {lv:0,pro:k,id:"PRO-"+k+"-1",title:PRO[k].n+" · Từ vựng",words:PRO[k].w},
-    {lv:0,pro:k,id:"PRO-"+k+"-2",title:PRO[k].n+" · Câu mẫu",words:PRO[k].s}
-  );
-});
-function rebuildPool(){
+let LESSONS=[];
+
+function detectHskLevel(r, idx, total){
+  const candidates=[r.HSK,r.hsk,r.Level,r.level,r.HSK_Level,r.HSK_2,r.HSK_3];
+  for(const c of candidates){
+    const s=String(c||"").trim();
+    const m=s.match(/[1-6]/);
+    if(m)return parseInt(m[0],10);
+  }
+  const ratio=total?idx/total:0;
+  if(ratio<0.12)return 1;
+  if(ratio<0.26)return 2;
+  if(ratio<0.45)return 3;
+  if(ratio<0.65)return 4;
+  if(ratio<0.85)return 5;
+  return 6;
+}
+
+function buildLessons(){
+  const base=[];
+  Object.keys(PRO).forEach(k=>{
+    base.push(
+      {lv:0,pro:k,id:"PRO-"+k+"-1",title:PRO[k].n+" · Từ vựng",words:PRO[k].w},
+      {lv:0,pro:k,id:"PRO-"+k+"-2",title:PRO[k].n+" · Câu mẫu",words:PRO[k].s}
+    );
+  });
+
   if(SHEET_ITEMS.length){
+    const buckets={1:[],2:[],3:[],4:[],5:[],6:[]};
+    SHEET_ITEMS.forEach(it=>{
+      const lv=buckets[it.hsk]?it.hsk:1;
+      buckets[lv].push([it.chinese,it.pinyin,it.vietnamese,it.english,it.id,it.pos]);
+    });
+    const chunkSize=10;
+    for(let lv=1;lv<=6;lv++){
+      const words=buckets[lv];
+      if(!words.length)continue;
+      const totalPages=Math.ceil(words.length/chunkSize);
+      for(let p=0;p<totalPages;p++){
+        const slice=words.slice(p*chunkSize,(p+1)*chunkSize);
+        base.push({
+          lv,
+          id:`HSK${lv}-${p+1}`,
+          title:`HSK${lv} · Bài ${p+1}`,
+          words:slice
+        });
+      }
+    }
     ALL=SHEET_ITEMS.map(it=>[it.chinese,it.pinyin,it.vietnamese,it.english,it.id,it.pos]);
   }else{
+    base.push(
+      ...[0,5,10,15].map((s,i)=>({lv:1,id:"HSK1-"+(i+1),title:"HSK1 · Bài "+(i+1),words:VOCAB.slice(s,s+5)})),
+      ...[0,5].map((s,i)=>({lv:2,id:"HSK2-"+(i+1),title:"HSK2 · Bài "+(i+1),words:HSK2.slice(s,s+5)}))
+    );
     ALL=VOCAB.concat(HSK2);
     Object.keys(PRO).forEach(k=>ALL.push(...PRO[k].w,...PRO[k].s));
   }
+  LESSONS=base;
 }
-rebuildPool();
+buildLessons();
 
 // ===== TRẠNG THÁI =====
 let S={xp:0,streak:0,last:"",days:[],hist:[],user:null,set:{rate:.8,theme:"auto"}};
@@ -159,7 +200,7 @@ let VOICES=[],AU=null;
 function loadVoices(){try{VOICES=speechSynthesis.getVoices()||[]}catch(e){}}
 if(window.speechSynthesis){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}
 function zhVoice(){return VOICES.find(v=>/^zh[-_]CN/i.test(v.lang))||VOICES.find(v=>/^zh/i.test(v.lang))}
-const VER="v5";
+const VER="v6";
 const AUDIO_HELP="Không phát được âm thanh.\n1) Tăng âm lượng media và tắt chế độ im lặng.\n2) Cài giọng tiếng Trung TTS nếu cần.\n3) Kiểm tra kết nối mạng.";
 function speakNet(t){
   try{
@@ -211,7 +252,8 @@ function normalizeSheetItems(raw){
     pinyin:String(r.Pinyin||r.pinyin||"").trim(),
     vietnamese:String(r.Vietnamese||r.vietnamese||"").trim(),
     english:String(r.English||r.english||"").trim(),
-    pos:String(r.Part_of_Speech||r.pos||"").trim()
+    pos:String(r.Part_of_Speech||r.pos||"").trim(),
+    hsk:detectHskLevel(r,i,arr.length)
   })).filter(x=>x.chinese||x.vietnamese);
 }
 function loadSheetCache(){
@@ -220,9 +262,9 @@ function loadSheetCache(){
     if(!raw)return false;
     const p=JSON.parse(raw);
     if(Array.isArray(p.items)&&p.items.length){
-      SHEET_ITEMS=p.items;
+      SHEET_ITEMS=p.items.map((it,i)=>Object.assign({hsk:detectHskLevel(it,i,p.items.length)},it));
       SHEET_META={count:p.count||p.items.length,sheetName:p.sheetName||"VOCAB_GITHUB",updatedAt:p.updatedAt||"",status:"Đã đồng bộ"};
-      rebuildPool();
+      buildLessons();
       return true;
     }
   }catch(e){}
@@ -240,8 +282,8 @@ async function syncFromSheets(force=false){
     SHEET_ITEMS=normalizeSheetItems(data.items);
     SHEET_META={count:data.count||SHEET_ITEMS.length,sheetName:data.sheetName||"VOCAB_GITHUB",updatedAt:data.updatedAt||new Date().toISOString(),status:"Đã đồng bộ"};
     try{localStorage.setItem(SHEET_CACHE_KEY,JSON.stringify({items:SHEET_ITEMS,count:SHEET_META.count,sheetName:SHEET_META.sheetName,updatedAt:SHEET_META.updatedAt}))}catch(e){}
-    rebuildPool();
-    if(tab==="me")render();
+    buildLessons();
+    render();
   }catch(err){
     SHEET_META.status="Lỗi: "+err.message;
   }
@@ -278,20 +320,24 @@ function learnHome(){
     const matches=ALL.filter(w=>(w[0]+w[1]+w[2]+(w[3]||"")+(w[4]||"")).toLowerCase().includes(q)).slice(0,50);
     searchHtml=matches.length?matches.map(item).join(""):`<div class="card vi">Không tìm thấy từ phù hợp.</div>`;
   }
-  const lessonsHtml=LESSONS.map((l,i)=>{if(!l.lv)return"";
+  const lessonsHtml=LESSONS.filter(l=>l.lv>0).slice(0,30).map(l=>{
+    const idx=LESSONS.indexOf(l);
     const h=S.hist.filter(x=>x.id===l.id),best=h.length?Math.max(...h.map(x=>x.score)):null;
-    return `<div class="card" onclick="view=${i};render()" style="cursor:pointer"><div class="row"><div class="grow"><b>${esc(l.title)}</b><div class="vi">${l.words.map(w=>esc(w[0])).join(" · ")}</div></div>
-    <span class="tag">${best===null?"Chưa học":best+"%"}</span></div></div>`}).join("");
+    return `<div class="card" onclick="view=${idx};render()" style="cursor:pointer"><div class="row"><div class="grow"><b>${esc(l.title)}</b><div class="vi">${l.words.map(w=>esc(w[0])).join(" · ")}</div></div>
+    <span class="tag">${best===null?"Chưa học":best+"%"}</span></div></div>`;
+  }).join("");
   return `<h2>Bài học</h2><input class="in" placeholder="Tìm chữ Hán, Pinyin, nghĩa..." value="${esc(searchQ)}" oninput="searchQ=this.value;render()">${searchHtml||lessonsHtml}`;
 }
 function lessonView(i){
   const l=LESSONS[i];
+  if(!l)return learnHome();
   return `<button class="back" onclick="view=null;render()">‹ Danh sách bài</button><h2>${esc(l.title)}</h2>${l.words.map(item).join("")}
   <button class="btn" onclick="startQuiz(${i})">Làm bài trắc nghiệm</button>`;
 }
 let Q=null;
 function startQuiz(i){
   const l=LESSONS[i];
+  if(!l)return;
   Q={i,n:0,ok:0,qs:[...l.words].sort(()=>Math.random()-.5)};
   tab="learn";quizRender();
 }
