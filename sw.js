@@ -1,5 +1,5 @@
 // Service worker: luôn lấy bản mới từ mạng trước, mất mạng thì dùng bản đã lưu
-const CACHE = "hoctiengtrung-v3";
+const CACHE = "hoctiengtrung-v6";
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", e => {
   e.waitUntil(
